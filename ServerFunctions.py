@@ -50,6 +50,50 @@ class Server_Functions(Server):
 
 
 
+    def recv_exact(self, sock, n):
+        """Read exactly ``n`` bytes from ``sock`` (handling TCP fragmentation).
+
+        TCP does not guarantee that an ``n``-byte write on the peer arrives as a
+        single ``n``-byte read, so a plain ``recv(n)`` can legitimately return a
+        short frame. This loops until ``n`` bytes are read, returning fewer bytes
+        only when the peer closes the connection (EOF) so existing length checks
+        can still treat a truncated frame as a protocol error.
+        """
+        buf = bytearray()
+        while len(buf) < n:
+            chunk = sock.recv(n - len(buf))
+            if not chunk:  # peer closed
+                break
+            buf.extend(chunk)
+        return bytes(buf)
+
+
+
+
+    def unregister_client(self, user_id=None, username=None):
+        """Remove a client/admin entry from the shared registry (thread-safe).
+
+        Matches by ``user_id`` (or ``username``) so a disconnecting connection is
+        actually removed from ``self.ConnClient`` / ``self.ConnAdmin`` instead of
+        leaking forever and causing false "duplicate user" rejections on
+        reconnect.
+        """
+        if user_id is None and username is None:
+            return
+        with self._registry_lock:
+            for registry in (self.ConnClient, self.ConnAdmin):
+                for entry in list(registry):
+                    if (user_id is not None and entry.get("User ID") == user_id) or \
+                       (username is not None and entry.get("Username") == username):
+                        registry.remove(entry)
+                        self.Logger_server_Functions.print_and_log(
+                            f"[[34m+[0m] User ID {entry.get('User ID')} removed from registry.",
+                            message_type="info"
+                        )
+
+
+
+
 
     def send_request(self, user_conn, user_data, message, username=None, user_id=None, user_type=None, message_type=None):
         
@@ -173,36 +217,12 @@ class Server_Functions(Server):
                 log_message += f"\n    - User Type: {user_type}"
             self.Logger_server_Functions.print_and_log(log_message, message_type="info")    
     
-            # Remove from connection lists
-            if username is not None and user_id is not None and user_type is not None:
-                
-                if (user_type == "admin") and (user_id or username):
-                    for admin in self.ConnAdmin:
-                        if admin.get("User ID") == user_id and admin.get("Username") == username:
-                            self.ConnAdmin.remove(admin)
-                            
-                            self.Logger_server_Functions.print_and_log(
-                                f"[\u001b[34m+\u001b[0m] User ID {user_id} removed from ConnAdmin.",
-                                message_type="info"
-                            )
-                            break  
-                        
-                elif (user_type == "client") and (user_id or username):
-                    for client in self.ConnClient:
-                        if client.get("User ID") == user_id and client.get("Username") == username:
-                            self.ConnClient.remove(client)
-                            
-                            self.Logger_server_Functions.print_and_log(
-                                f"[\u001b[34m+\u001b[0m] User ID {user_id} removed from ConnClient.",
-                                message_type="info"
-                            )
-                            break  
-                        
-                    
-            if user_type is not None:
-                pass
-            
-            
+            # Remove from connection lists. Keyed by the identifiers actually
+            # available (user_id / username); no longer gated on all three
+            # fields being non-None, so registered clients are really removed.
+            self.unregister_client(user_id=user_id, username=username)
+
+
         except Exception as e:
             error_message = (
                 f"[\u001b[31m!\u001b[0m] Error disconnecting user:"
