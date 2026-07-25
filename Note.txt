@@ -1,0 +1,399 @@
+A proxy server acts as an intermediary between clients (users) and other servers from which clients request services. It provides various functionalities such as anonymity, security, and load balancing. Here’s a basic structure of a proxy server:
+1. Client Request Handling
+
+    Client Connection: Accepts incoming connections from clients.
+    Request Parsing: Parses HTTP, HTTPS, or other types of requests.
+    Authentication and Authorization: Verifies client credentials if necessary.
+
+2. Request Forwarding
+
+    Request Routing: Determines the appropriate destination server for the request.
+    Caching: Checks if the requested resource is in the cache to serve it directly.
+    Connection Management: Establishes and maintains connections to the destination server.
+
+3. Response Handling
+
+    Response Reception: Receives the response from the destination server.
+    Response Parsing: Parses the response to handle any modifications if necessary.
+    Caching: Optionally caches the response for future requests.
+    Client Response: Forwards the response back to the client.
+
+4. Logging and Monitoring
+
+    Logging: Logs details of client requests and server responses for auditing and troubleshooting.
+    Monitoring: Monitors performance and health of the proxy server.
+
+5. Security Features
+
+    Encryption/Decryption: Handles SSL/TLS encryption and decryption for secure communications.
+    Firewall and Filtering: Filters out malicious traffic and applies firewall rules.
+    Data Sanitization: Ensures data passed through the proxy is sanitized to prevent injection attacks.
+
+6. Administration and Management
+
+    Configuration Management: Provides interfaces or APIs for configuring the proxy server.
+    User Management: Manages users and their access controls.
+    Load Balancing: Distributes traffic among multiple servers to balance load and increase availability.
+
+
+
+
+Main functions:
+    -> Display the communication between the local and remote machines to the console - Hexdump.
+    -> Receive data from an incoming socket from either the local and remote machines - Receive Data.
+    -> Manage the traffic direction between local and remote machines - Proxy Handler.
+    -> Setup a listening socekt pass it to our proxy handler.
+    
+
+
+    
++-------------------+
+|   Client Devices  |
++---------+---------+
+          |
+          | Client Requests
+          v
++---------+---------+
+|   Proxy Server    |
+| +---------------+ |
+| | Request       | |
+| | Handling      | |
+| +---------------+ |
+| | Request       | |
+| | Forwarding    | |
+| +---------------+ |
+| | Response      | |
+| | Handling      | |
+| +---------------+ |
+| | Logging &     | |
+| | Monitoring    | |
+| +---------------+ |
+| | Security      | |
+| | Features      | |
+| +---------------+ |
+| | Administration| |
+| | & Management  | |
+| +---------------+ |
++---------+---------+
+          |
+          | Server Requests
+          v
++---------+---------+
+|  Destination      |
+|     Servers       |
++-------------------+
+
+
+
+
+
+
+
+
+
+
+Forward Proxy:
+
+In a forward proxy, the client communicates directly with the proxy,
+and the proxy forwards the requests to the server.
+Note: The server only knows the proxy's IP address, not the client's.
+
+    Use Case: A user behind a firewall needs to access a remote server, and the forward proxy acts as an intermediary.
+
+Example Scenario:
+
+    Client: Sends a message to the forward proxy.
+    Forward Proxy: Forwards the client's message to the server.
+    Server: Receives the message from the proxy (not knowing the original client).
+    Server: Sends the response back to the forward proxy.
+    Forward Proxy: Forwards the server's response back to the client.
+
+
+
+    +----------+               +-----------+               +----------+               +-----------+
+    |          |   Request     |           |    Request    |          |    Request    |           |
+    |  Client  +==$$$$$$$$$$==>+   Proxy   +==============>+          +==============>+  Server   |
+    |          |               |           |               |          |               |           |
+    |          |               |           |               | Internet |               |           |
+    |  CHost   |   Response    |   PHost   |   Response    |          |   Response    |   SHost   |
+    |  CPort   +<==$$$$$$$$$$==+   PPort   +<==============+          +<==============+   SPort   |
+    |          |               |           |               |          |               |           |
+    +----------+               +-----------+               +----------+               +-----------+
+     IP=X.X.X.X                 IP=Y.Y.Y.Y                                             IP=Z.Z.Z.Z
+     Port=2020                  Port=3030                                              Port=4040
+
+
+
+
+
+
+
+Reverse Proxy:
+
+In a reverse proxy, the client communicates with the proxy,
+but the proxy retrieves data from the server and serves it to the client.
+Note: The client is unaware of the actual server's location.
+
+    Use Case: A reverse proxy is often used for load balancing, security, and caching.
+
+Example Scenario:
+
+    Client: Sends a message to the reverse proxy.
+    Reverse Proxy: Retrieves or relays the message to the appropriate server.
+    Server: Processes the message and sends a response back to the reverse proxy.
+    Reverse Proxy: Sends the server's response to the client.
+
+
+
+
+    +----------+               +----------+               +-----------+               +-----------+
+    |          |   Request     |          |    Request    |           |    Request    |           |
+    |  Client  +==============>+          +==============>+   Proxy   +==$$$$$$$$$$==>+  Server   |
+    |          |               |          |               |           |               |           |
+    |          |               | Internet |               |           |               |           |
+    |  CHost   |   Response    |          |   Response    |   PHost   |   Response    |   SHost   |
+    |  CPort   +<==============+          +<==============+   PPort   +<==$$$$$$$$$$==+   SPort   |
+    |          |               |          |               |           |               |           |
+    +----------+               +----------+               +-----------+               +-----------+
+    IP=X.X.X.X                                             IP=Y.Y.Y.Y                  IP=Z.Z.Z.Z
+    Port=2020                                              Port=3030                   Port=4040
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Key Differences
+
+    Direction of Proxying:
+        Reverse Proxy: The client is typically unaware of the reverse proxy's existence.
+        The client interacts as if the reverse proxy is the actual server.
+        Forward Proxy: The client knows it is using a forward proxy to access external resources.
+
+    Visibility:
+        Reverse Proxy: Typically used to hide backend servers from clients.
+        Forward Proxy: Typically used to control and monitor client access to external resources.
+
+    Security and Control:
+        Reverse Proxy: Controls access to backend servers, providing security features like load balancing, SSL offloading, and caching.
+        Forward Proxy: Controls client access to external resources, enabling privacy, content filtering, and caching.
+
+
+
+
+
+
+
+
+
+
+
+    proxy = Proxy_Dashboard(
+        ClientIP="127.0.0.1",    # Client's IP (destination for server responses)
+        ClientPort=5000,         # Client's Port
+        ProxyIP="192.168.0.104", # Proxy's IP (this machine)
+        ProxyPort=9000,          # Proxy's listening port
+        ServerIP="192.168.0.100",# Server's IP (where requests originate)
+        ServerPort=12000,        # Server's Port
+        mode="reverse",          # Reverse mode
+        protocol="TCP",          # Protocol type (TCP/UDP)
+        verbose=True             # Enable verbose logging
+    )
+
+
+    proxy = Proxy_Dashboard(
+        ClientIP="192.168.0.100",# Client's IP (destination for server responses)
+        ClientPort=12000,        # Client's Port
+        ProxyIP="192.168.0.104", # Proxy's IP (this machine)
+        ProxyPort=9000,          # Proxy's listening port
+        mode="reverse",          # Reverse mode
+        protocol="TCP",          # Protocol type (TCP/UDP)
+        verbose=True             # Enable verbose logging
+    )
+
+
+
+
+
+
+
+struct.unpack(format, data)
+
+where:
+
+    format: A string specifying the format of the binary data.
+    data: The binary data to be unpacked.
+
+Format String:
+
+The format string consists of one or more format characters, each representing a different data type. Common format characters include:
+
+    B: Unsigned byte (1 byte)
+    H: Unsigned short (2 bytes)
+    I: Unsigned int (4 bytes)
+    L: Unsigned long (4 bytes)
+    q: Signed long long (8 bytes)
+    Q: Unsigned long long (8 bytes)
+    s: String (fixed-length)
+    c: Signed char (1 byte)
+
+You can also specify the byte order using the following prefixes:
+
+    >: Big-endian (most significant byte first)
+    <: Little-endian (least significant byte first)
+    =: System byte order
+    !: Network byte order (big-endian)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+$$$ SOCKS4 - !BBH4sB 
+First B: Represents the version number (usually 0x04 for SOCKS4).
+Second B: Represents the status code (0x00 for success, 0x01 for failure).
+H: Represents the destination port number.
+4s: Represents the destination host's IP address as a 4-byte string.
+Third B: Represents the user ID (unused in standard SOCKS4).
+
+The specific order of the components in the SOCKS4 request header is essential 
+for the proxy server to understand and process the request correctly. 
+Each component has a predefined data type and size, 
+and changing the order would lead to incorrect interpretation.
+
+
+Version: The first byte must be the version number to identify the protocol being used.
+Command: The second byte indicates the requested action (e.g., "connect" or "bind").
+Port: The next two bytes represent the destination port number in network byte order.
+Host Address: The following four bytes represent the destination host's IP address in network byte order.
+User ID: The final byte (optional) represents the user ID.
+
+
+
+SOCKS4 Connection Request Structure:
+
+    Version (1 byte): Should be 0x04 for SOCKS4.
+    Command (1 byte):
+        0x01 for CONNECT (establish a TCP connection).
+        0x02 for BIND (used for FTP).
+    Destination Port (2 bytes): The port number the client wants to connect to, represented as an unsigned 16-bit integer.
+    Destination IP Address (4 bytes): The IPv4 address the client wants to connect to, represented as a 32-bit number.
+    User ID (variable length, null-terminated): A null-terminated string for user identification. It can be empty, but the string must end with a 0x00 byte.
+    Null byte (1 byte): Only if using SOCKS4a. In SOCKS4a, if the IP address is 0.0.0.x, the client appends the domain name after the User ID, ending with a null byte.
+
+For SOCKS4a (an extension of SOCKS4):
+
+    Version: Same as SOCKS4, 0x04.
+    Command: Same as SOCKS4 (0x01 for CONNECT, 0x02 for BIND).
+    Destination Port: Same as SOCKS4.
+    Destination IP: Set as 0.0.0.x where x != 0.
+    User ID: Null-terminated string as usual.
+    Destination Domain: For SOCKS4a, the domain name is provided after the User ID, and ends with a null byte (0x00).
+
+SOCKS4 Connection Request Format:
+Field	Size	Description
+Version	1 byte	0x04 (indicates SOCKS4 protocol)
+Command	1 byte	0x01 (CONNECT) or 0x02 (BIND)
+Destination Port	2 bytes	The destination port number
+Destination IP	4 bytes	The destination IPv4 address
+User ID	Variable	Null-terminated string identifying the user
+Null Byte (SOCKS4a)	1 byte	Only present if using SOCKS4a (ends domain name)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+$$$ SOCKS5 - !BBBBB 
+SOCKS5 Connection Request Structure:
+
+    Version (1 byte):
+        Should be 0x05 for SOCKS5.
+
+    Command (1 byte):
+        0x01 for CONNECT (establish a TCP connection).
+        0x02 for BIND (used for inbound connections like FTP).
+        0x03 for UDP ASSOCIATE (for UDP connections, commonly used for DNS queries).
+
+    Reserved (1 byte):
+        Always 0x00.
+
+    Address Type (1 byte):
+        0x01 for IPv4 address.
+        0x03 for domain names.
+        0x04 for IPv6 address.
+
+    Destination Address (variable length depending on Address Type):
+        IPv4: 4 bytes (standard IPv4 address, e.g., 192.168.0.1).
+        Domain Name: Variable length. The first byte gives the length of the domain name (N bytes), followed by the domain name itself (N bytes).
+        IPv6: 16 bytes (IPv6 address, e.g., 2001:0db8::1).
+
+    Destination Port (2 bytes):
+        The port number the client wishes to connect to, represented as an unsigned 16-bit integer.
+
+SOCKS5 Connection Request Format:
+Field	Size	Description
+Version	1 byte	0x05 (indicating SOCKS5 protocol)
+Command	1 byte	0x01 (CONNECT), 0x02 (BIND), or 0x03 (UDP ASSOCIATE)
+Reserved	1 byte	Always 0x00
+Address Type	1 byte	0x01 (IPv4), 0x03 (domain), 0x04 (IPv6)
+Destination Addr.	Variable	4 bytes (IPv4), N bytes (domain), or 16 bytes (IPv6)
+Destination Port	2 bytes	The destination port
+Example of SOCKS5 Connection Request (for IPv4):
+
+    Version: 0x05
+    Command: 0x01 (CONNECT)
+    Reserved: 0x00
+    Address Type: 0x01 (IPv4)
+    Destination IP: 192.168.0.1 (C0 A8 00 01 in hexadecimal)
+    Destination Port: 8080 (1F 90 in hexadecimal)
+
+Domain Name Example (for SOCKS5):
+
+    Version: 0x05
+    Command: 0x01 (CONNECT)
+    Reserved: 0x00
+    Address Type: 0x03 (Domain name)
+    Domain Length: 0x0E (14 bytes)
+    Domain: example.com (14 bytes: 65 78 61 6D 70 6C 65 2E 63 6F 6D)
+    Destination Port: 80 (HTTP, 00 50 in hexadecimal)
+
+Summary:
+
+    IPv4 and IPv6 use fixed lengths for the destination address.
+    Domain names have a variable length, prefixed by a 1-byte length field.
+    SOCKS5 is more flexible than SOCKS4 because it supports domain names, IPv6, and additional commands like UDP for handling DNS queries or other UDP-based services.
+
+

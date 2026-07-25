@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "proxy-fileserver"
+version = "1.0.0"
+description = "A TCP proxy / file-server framework with a custom 3-byte binary handshake, length-prefixed file transfer, reporting, and a rich CLI dashboard."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Kassam Dakhlalah" }]
+keywords = ["proxy", "socket", "file-server", "tcp", "handshake", "networking"]
+dependencies = ["psutil>=5.9"]
+
+[project.optional-dependencies]
+reports = ["reportlab>=4.0"]   # PDF report generation
+notify = ["plyer>=2.1"]        # desktop notifications
+ui = ["rich>=13.0"]            # polished dashboard UI
+dev = ["pytest>=7.0", "rich>=13.0", "reportlab>=4.0"]
+
+[project.scripts]
+proxy-server = "proxy_server:main"
+proxy-client = "proxy_client:main"
+
+[tool.setuptools]
+py-modules = [
+    "proxy_server", "proxy_client", "file_transfer",
+    "ServerSettings", "ServerFunctions", "ServerHandler", "ServerLogs",
+    "ReportGenerator", "SysMonitor",
+]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
