@@ -1,0 +1,10 @@
+# Core runtime dependency (system monitor helpers)
+psutil>=5.9
+
+# Optional dependencies -- all features degrade gracefully if these are absent:
+#   reportlab -> PDF_GenerateReport() in ReportGenerator.py
+reportlab>=4.0
+#   plyer     -> desktop notifications in SysMonitor.py
+plyer>=2.1
+#   rich      -> polished dashboard.py UI (falls back to plain ANSI)
+rich>=13.0

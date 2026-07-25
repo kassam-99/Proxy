@@ -1,0 +1,12 @@
+services:
+  proxy-server:
+    build: .
+    image: proxy-fileserver:latest
+    container_name: proxy-fileserver
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./received:/data      # files uploaded by clients land here
+    restart: unless-stopped
+    # Override the default command if you want to serve a file to clients, e.g.:
+    # command: ["--host", "0.0.0.0", "--port", "8000", "--serve-file", "/data/payload.bin"]
