@@ -1,4 +1,5 @@
 import socket
+import threading
 
 
 
@@ -17,6 +18,11 @@ class Server:
         self.ConnAdmin = []
         self.ConnClient = []
         self.ConnFile = []
+
+        # Guards all read-modify-write access to the shared connection registry
+        # (self.order / self.ConnClient / self.ConnAdmin) because every client
+        # is handled in its own daemon thread on a single shared server object.
+        self._registry_lock = threading.Lock()
         
         self.user_status_code = {
             # Connection Commands

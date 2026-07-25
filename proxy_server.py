@@ -101,15 +101,24 @@ class Server_Dashboard(UserHandler):
 
     def ServerHandler(self, ClientConn, ClientInfo):
         """Handles the communication with the client and initiates file transfer."""
+        negotiated_user_id = None
         try:
-            if self.verify_connection(ClientConn, ClientInfo) is True:
+            # verify_connection returns (user_id, application) on success, or
+            # False on failure. The negotiated values are passed directly rather
+            # than read off shared state, so concurrent connections cannot cross
+            # a client's transfer direction.
+            result = self.verify_connection(ClientConn, ClientInfo)
+            if result:
+                negotiated_user_id, application = result
                 self.Logger_server_Dashboard.print_and_log(f"[[34m+[0m] Connection Established with {ClientInfo}", message_type="info")
-                # negotiated_application is set by verify_connection on success.
-                application = getattr(self, "negotiated_application", None)
                 self.handle_file_transfer(ClientConn, ClientInfo, application)
         except Exception as e:
             self.Logger_server_Dashboard.print_and_log(f"[[31m![0m] Error in Handling a server - ServerHandler: {e}", message_type="error")
         finally:
+            # Remove the client from the shared registry so it does not leak and
+            # cause false "duplicate user" rejections on reconnect.
+            if negotiated_user_id is not None:
+                self.unregister_client(user_id=negotiated_user_id)
             try:
                 ClientConn.close()
             except OSError:

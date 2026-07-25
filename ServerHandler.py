@@ -76,7 +76,7 @@ class UserHandler(Server_Functions):
         try:
 
             # Step 1: Receive the initial 3-byte user request
-            first_request = user_conn.recv(3)
+            first_request = self.recv_exact(user_conn, 3)
             if len(first_request) < 3:
                 self.Logger_server_UserHandler.print_and_log(
                     f"[\u001b[31m!\u001b[0m] Invalid request length. Received {len(first_request)} bytes.",
@@ -144,7 +144,7 @@ class UserHandler(Server_Functions):
 
 
             # Step 5: Receive the second 3-byte user application
-            second_request = user_conn.recv(3)
+            second_request = self.recv_exact(user_conn, 3)
             if len(second_request) < 3:
                 self.Logger_server_UserHandler.print_and_log(
                     f"[\u001b[31m!\u001b[0m] Invalid second request length. Received {len(second_request)} bytes.",
@@ -183,13 +183,38 @@ class UserHandler(Server_Functions):
             timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
 
-            # Step 8: Process connection details and store them
-            is_duplicate = None
-            for client in self.ConnClient:
-                if client.get("User ID") == user_id:
-                    is_duplicate = client
-                    break
-            
+            # Step 8: Process connection details and store them.
+            # Guard the duplicate-check + order increment + append against
+            # concurrent handshakes from other client daemon threads.
+            with self._registry_lock:
+                is_duplicate = None
+                for client in self.ConnClient:
+                    if client.get("User ID") == user_id:
+                        is_duplicate = client
+                        break
+
+                if not is_duplicate:
+                    self.order += 1
+                    client_info = {
+                        # User Information
+                        "User No.": self.order,
+                        "User Status": self.user_status_code[user_type_init_request],
+                        "User ID": user_id,
+                        "Username": "user",
+                        "User IP": user_data[0],
+                        "User Port": user_data[1],
+
+                        # Connection Details
+                        "Connected Time": timestamp,
+                        "Connection Command": self.user_status_code[command],
+                        "User Type": self.user_status_code[user_type_init_request],
+                        "User Application": self.user_status_code[user_applications],
+
+                        # Connection and Network Status
+                        "Connection Status": self.user_status_code[0x0D],
+                    }
+                    self.ConnClient.append(client_info)
+
             if is_duplicate:
                 self.Logger_server_UserHandler.print_and_log(
                     f"[\u001b[31m!\u001b[0m] Duplicate user detected:"
@@ -209,36 +234,17 @@ class UserHandler(Server_Functions):
                     f"\n    - User Port: {user_data[1]}",
                     message_type="warning"
                 )
-                
-            else:
-                self.order += 1
-                self.ConnClientInfo = {
-                    # User Information
-                    "User No.": self.order,
-                    "User Status": self.user_status_code[user_type_init_request], # e.g., "authorized access", "unauthorized access", "blocked User"
-                    "User ID": user_id,
-                    "Username": "user",
-                    "User IP": user_data[0],
-                    "User Port": user_data[1],
-                    
-                    # Connection Details
-                    "Connected Time": timestamp,
-                    "Connection Command": self.user_status_code[command],         # Values from user_status_code (e.g., "connect", "disconnect")
-                    "User Type": self.user_status_code[user_type_init_request],   # e.g., "server", "admin", "client"
-                    "User Application": self.user_status_code[user_applications], # e.g., "all", "browser", "receiver", "sender"
-                     
-                    # Connection and Network Status
-                    "Connection Status": self.user_status_code[0x0D],             # Values from user_status_code connection statuses (e.g., "Connection established")
-                }
-                self.ConnClient.append(self.ConnClientInfo)
-                self.Logger_server_UserHandler.print_and_log(self.ConnClientInfo, message_type="info")
 
-            # Expose the negotiated handshake result so callers (e.g. the
-            # dashboard) can drive the subsequent file-transfer step.
-            self.negotiated_user_id = user_id
-            self.negotiated_application = self.user_status_code[user_applications]
-            return True
-    
+            else:
+                self.Logger_server_UserHandler.print_and_log(client_info, message_type="info")
+
+            # Return the negotiated handshake result directly so the caller can
+            # drive the subsequent file-transfer step. Returning (instead of
+            # stashing on the shared server object) avoids a race where a
+            # concurrently-connecting client overwrites the negotiated values
+            # between here and the caller reading them.
+            return (user_id, self.user_status_code[user_applications])
+
         except Exception as e:
             self.Logger_server_UserHandler.print_and_log(
                 f"[\u001b[31m!\u001b[0m] Error verifying connection: {e}",

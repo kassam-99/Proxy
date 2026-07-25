@@ -89,6 +89,21 @@ class General_User:
         if self.verbose:
             print(message)
 
+    def _recv_exact(self, n):
+        """Read exactly ``n`` bytes from the server (handles TCP fragmentation).
+
+        A plain ``recv(n)`` may return a short read even for an ``n``-byte frame,
+        so this loops until ``n`` bytes arrive, returning fewer only on EOF so
+        callers can still treat a truncated frame as a protocol error.
+        """
+        buf = bytearray()
+        while len(buf) < n:
+            chunk = self.client_socket.recv(n - len(buf))
+            if not chunk:  # server closed
+                break
+            buf.extend(chunk)
+        return bytes(buf)
+
     def find_key_by_value(self, dict, value):
         for key, val in dict.items():
             if val == value:
@@ -125,7 +140,7 @@ class General_User:
             self.client_socket.send(user_id.encode('utf-8') + b'\x00')
 
             # Step 4: Receive the server's response for the user request
-            server_response = self.client_socket.recv(3)
+            server_response = self._recv_exact(3)
             if len(server_response) < 3:
                 self.log_info(f"[[31m![0m] Invalid response length. Received {len(server_response)} bytes.")
                 self.client_socket.close()
@@ -147,7 +162,7 @@ class General_User:
             self.client_socket.send(app_request)
 
             # Step 7: Receive the server's response for the user application
-            server_response = self.client_socket.recv(3)
+            server_response = self._recv_exact(3)
             if len(server_response) < 3:
                 self.log_info(f"[[31m![0m] Invalid response length. Received {len(server_response)} bytes.")
                 self.client_socket.close()
